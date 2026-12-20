@@ -39,6 +39,11 @@ export function FeedbackButton({ context }: Props) {
     e.preventDefault();
     if (!message.trim()) return;
     const honeypot = (e.currentTarget.elements.namedItem("botcheck") as HTMLInputElement | null)?.checked;
+    if (honeypot) {
+      // A bot ticked the hidden trap: pretend it worked and send nothing.
+      setStatus("sent");
+      return;
+    }
     setStatus("sending");
     try {
       const res = await fetch("https://api.web3forms.com/submit", {
@@ -52,7 +57,7 @@ export function FeedbackButton({ context }: Props) {
           ...(email.trim() ? { email: email.trim(), replyto: email.trim() } : {}),
           ...(includeContext ? context : {}),
           page: location.href,
-          botcheck: honeypot ?? false,
+          // Never send a "botcheck" field: Web3Forms treats any value as spam and silently drops it.
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { success?: boolean };
