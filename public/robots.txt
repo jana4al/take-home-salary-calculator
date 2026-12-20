@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jana4al.github.io/take-home-salary-calculator/sitemap.xml

@@ -453,6 +453,42 @@ export default function App() {
         </section>
       </main>
 
+      <section className="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Take-home pay questions</h2>
+        <details>
+          <summary>How is take-home pay calculated?</summary>
+          <p>
+            Take-home pay is your gross pay minus pre-tax deductions (traditional 401(k), HSA, health premiums),
+            federal income tax, Social Security (6.2% up to $184,500 in {TAX_YEAR}), Medicare (1.45%, plus 0.9% on
+            high earners), state and city income tax, and post-tax deductions such as Roth 401(k).
+          </p>
+        </details>
+        <details>
+          <summary>What are the {TAX_YEAR} federal tax brackets?</summary>
+          <p>
+            The federal rates are 10%, 12%, 22%, 24%, 32%, 35% and 37%. For single filers the 12% bracket starts at
+            $12,400 and the 22% bracket at $50,400. The standard deduction is $16,100 for single filers, $32,200
+            for married couples filing jointly and $24,150 for heads of household.
+          </p>
+        </details>
+        <details>
+          <summary>Do I pay Michigan city income tax if I work in Pontiac but live elsewhere?</summary>
+          <p>
+            Yes. Pontiac taxes residents at 1% and nonresidents who work in the city at 0.5%. Detroit charges 2.4%
+            for residents and 1.2% for nonresidents; Grand Rapids and Saginaw charge 1.5% and 0.75%. 401(k)
+            contributions are not deductible for Michigan city income tax. Pick your city under “City / local
+            income tax” above.
+          </p>
+        </details>
+        <details>
+          <summary>Does a 401(k) contribution lower my taxes?</summary>
+          <p>
+            A traditional 401(k) lowers federal and most state income tax, but not Social Security or Medicare.
+            Roth 401(k) contributions are taken after tax. The {TAX_YEAR} employee limit is $24,500.
+          </p>
+        </details>
+      </section>
+
       <footer className="footer">
         Estimates only, not tax advice. Uses {TAX_YEAR} federal brackets, standard deduction, FICA and
         contribution limits (IRS Rev. Proc. 2025-32). Credits, itemized deductions, unlisted local taxes and

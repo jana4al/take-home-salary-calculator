@@ -160,3 +160,9 @@ h3 { margin: 20px 0 10px; font-size: 0.95rem; color: var(--muted); font-weight: 
 }
 .btn:hover:not(:disabled) { background: var(--accent-soft); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+
+.faq { margin-top: 28px; max-width: 760px; }
+.faq h2 { font-size: 1.1rem; margin-bottom: 10px; }
+.faq details { border-bottom: 1px solid var(--border); padding: 12px 0; }
+.faq summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+.faq p { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
