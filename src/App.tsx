@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { track } from "./analytics";
 import { FeedbackButton } from "./Feedback";
 import { calculateTakeHome } from "./tax/calculate";
-import { TAX_YEAR } from "./tax/federal";
+import { FEDERAL_YEARS, TAX_YEARS, defaultTaxYear } from "./tax/federal";
 import { STATES } from "./tax/states";
 import { citiesForState, getCity, type Residency } from "./tax/local";
 import type { FilingStatus, SalaryInput, TaxLine } from "./tax/types";
@@ -82,6 +82,10 @@ function loadForm(): FormState {
 export default function App() {
   const [form, setForm] = useState<FormState>(loadForm);
   const [period, setPeriod] = useState<Period>("paycheck");
+  // Not saved between visits: always start on the current tax year.
+  const [taxYear, setTaxYear] = useState<number>(defaultTaxYear);
+  const fed = FEDERAL_YEARS[taxYear];
+  const money0 = (n: number) => `$${n.toLocaleString("en-US")}`;
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
@@ -94,6 +98,7 @@ export default function App() {
     form.payMode === "salary" ? num(form.salary) : num(form.hourlyRate) * num(form.hoursPerWeek) * 52;
 
   const input: SalaryInput = {
+    taxYear,
     grossAnnual,
     filingStatus: form.filingStatus,
     stateCode: form.stateCode,
@@ -185,7 +190,7 @@ export default function App() {
     setExporting(true);
     try {
       const { downloadPdf } = await import("./exportPdf");
-      await downloadPdf({ result, taxYear: TAX_YEAR, payPeriods: form.payPeriods, frequencyLabel: frequency, inputs });
+      await downloadPdf({ result, taxYear, payPeriods: form.payPeriods, frequencyLabel: frequency, inputs });
       // Choices only, never amounts.
       track("download_pdf", {
         state: form.stateCode,
@@ -204,7 +209,7 @@ export default function App() {
       <header className="header">
         <div>
           <h1>Take-Home Salary Calculator</h1>
-          <p>Estimate your US paycheck after federal, state and payroll taxes · {TAX_YEAR} tax year</p>
+          <p>Estimate your US paycheck after federal, state and payroll taxes · {TAX_YEARS.join(" & ")} tax rates</p>
         </div>
         <FeedbackButton
           context={{
@@ -223,6 +228,26 @@ export default function App() {
       <main className="layout">
         <section className="card inputs" aria-label="Your pay">
           <h2>Your pay</h2>
+
+          <div className="year-row">
+            <span className="field-label" id="tax-year-label">Tax year</span>
+            <div className="segmented" role="radiogroup" aria-labelledby="tax-year-label">
+              {TAX_YEARS.map((y) => (
+                <button
+                  key={y}
+                  role="radio"
+                  aria-checked={taxYear === y}
+                  className={taxYear === y ? "active" : ""}
+                  onClick={() => {
+                    track("select_tax_year", { tax_year: y });
+                    setTaxYear(y);
+                  }}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="segmented" role="tablist" aria-label="Pay type">
             {(["salary", "hourly"] as PayMode[]).map((m) => (
@@ -496,16 +521,18 @@ export default function App() {
           <summary>How is take-home pay calculated?</summary>
           <p>
             Take-home pay is your gross pay minus pre-tax deductions (traditional 401(k), HSA, health premiums),
-            federal income tax, Social Security (6.2% up to $184,500 in {TAX_YEAR}), Medicare (1.45%, plus 0.9% on
+            federal income tax, Social Security (6.2% up to {money0(fed.socialSecurityWageBase)} in {taxYear}), Medicare (1.45%, plus 0.9% on
             high earners), state and city income tax, and post-tax deductions such as Roth 401(k).
           </p>
         </details>
         <details>
-          <summary>What are the {TAX_YEAR} federal tax brackets?</summary>
+          <summary>What are the {taxYear} federal tax brackets?</summary>
           <p>
-            The federal rates are 10%, 12%, 22%, 24%, 32%, 35% and 37%. For single filers the 12% bracket starts at
-            $12,400 and the 22% bracket at $50,400. The standard deduction is $16,100 for single filers, $32,200
-            for married couples filing jointly and $24,150 for heads of household.
+            The federal rates are 10%, 12%, 22%, 24%, 32%, 35% and 37%. For single filers in {taxYear} the 12% bracket
+            starts at {money0(fed.brackets.single[1].from)} and the 22% bracket at {money0(fed.brackets.single[2].from)}.
+            The standard deduction is {money0(fed.standardDeduction.single)} for single filers,{" "}
+            {money0(fed.standardDeduction.mfj)} for married couples filing jointly and{" "}
+            {money0(fed.standardDeduction.hoh)} for heads of household. Switch the tax year at the top to compare.
           </p>
         </details>
         <details>
@@ -521,14 +548,14 @@ export default function App() {
           <summary>Does a 401(k) contribution lower my taxes?</summary>
           <p>
             A traditional 401(k) lowers federal and most state income tax, but not Social Security or Medicare.
-            Roth 401(k) contributions are taken after tax. The {TAX_YEAR} employee limit is $24,500.
+            Roth 401(k) contributions are taken after tax. The {taxYear} employee limit is {money0(fed.limit401k)}.
           </p>
         </details>
       </section>
 
       <footer className="footer">
-        Estimates only, not tax advice. Uses {TAX_YEAR} federal brackets, standard deduction, FICA and
-        contribution limits (IRS Rev. Proc. 2025-32). Credits, itemized deductions, unlisted local taxes and
+        Estimates only, not tax advice. Uses {taxYear} federal brackets, standard deduction, FICA and
+        contribution limits ({fed.source}). Credits, itemized deductions, unlisted local taxes and
         withholding (W-4) adjustments are not included, so actual paychecks may differ.
       </footer>
     </div>

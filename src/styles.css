@@ -212,3 +212,7 @@ h3 { margin: 20px 0 10px; font-size: 0.95rem; color: var(--muted); font-weight: 
   background: var(--accent-soft); color: var(--accent);
   font-size: 1.4rem; font-weight: 700; margin-bottom: 8px;
 }
+
+.year-row { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.year-row .segmented { margin-bottom: 12px; }
+.year-row .field-label { margin-bottom: 12px; }

@@ -1,48 +1,70 @@
 import type { Bracket, FilingStatus } from "./types";
 
-/** Tax year these figures apply to. */
-export const TAX_YEAR = 2026;
+/** Federal figures that change every year. To add a year, add an entry to FEDERAL_YEARS. */
+export interface FederalYear {
+  year: number;
+  /** Where the figures come from. */
+  source: string;
+  standardDeduction: Record<FilingStatus, number>;
+  brackets: Record<FilingStatus, Bracket[]>;
+  socialSecurityWageBase: number;
+  /** Employee 401(k) deferral limit (under 50). */
+  limit401k: number;
+  /** HSA family contribution limit. */
+  limitHsaFamily: number;
+}
 
-// IRS Rev. Proc. 2025-32 (2026 inflation adjustments, incl. One Big Beautiful Bill Act).
-export const FEDERAL_STANDARD_DEDUCTION: Record<FilingStatus, number> = {
-  single: 16_100,
-  mfj: 32_200,
-  hoh: 24_150,
+const RATES = [0.1, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37];
+/** Builds brackets from the six thresholds where the 12%..37% rates begin. */
+const brackets = (starts: [number, number, number, number, number, number]): Bracket[] =>
+  RATES.map((rate, i) => ({ from: i === 0 ? 0 : starts[i - 1], rate }));
+
+export const FEDERAL_YEARS: Record<number, FederalYear> = {
+  2026: {
+    year: 2026,
+    source: "IRS Rev. Proc. 2025-32",
+    standardDeduction: { single: 16_100, mfj: 32_200, hoh: 24_150 },
+    brackets: {
+      single: brackets([12_400, 50_400, 105_700, 201_775, 256_225, 640_600]),
+      mfj: brackets([24_800, 100_800, 211_400, 403_550, 512_450, 768_700]),
+      hoh: brackets([17_700, 67_450, 105_700, 201_750, 256_200, 640_600]),
+    },
+    socialSecurityWageBase: 184_500,
+    limit401k: 24_500,
+    limitHsaFamily: 8_750,
+  },
+  2027: {
+    year: 2027,
+    source: "IRS Rev. Proc. 2026-35",
+    standardDeduction: { single: 16_600, mfj: 33_200, hoh: 24_925 },
+    brackets: {
+      single: brackets([12_800, 52_025, 109_125, 208_325, 264_550, 661_375]),
+      mfj: brackets([25_600, 104_050, 218_250, 416_650, 529_100, 793_650]),
+      hoh: brackets([18_250, 69_650, 109_100, 208_300, 264_550, 661_350]),
+    },
+    socialSecurityWageBase: 192_300,
+    limit401k: 25_500,
+    limitHsaFamily: 9_000,
+  },
 };
 
-export const FEDERAL_BRACKETS: Record<FilingStatus, Bracket[]> = {
-  single: [
-    { from: 0, rate: 0.1 },
-    { from: 12_400, rate: 0.12 },
-    { from: 50_400, rate: 0.22 },
-    { from: 105_700, rate: 0.24 },
-    { from: 201_775, rate: 0.32 },
-    { from: 256_225, rate: 0.35 },
-    { from: 640_600, rate: 0.37 },
-  ],
-  mfj: [
-    { from: 0, rate: 0.1 },
-    { from: 24_800, rate: 0.12 },
-    { from: 100_800, rate: 0.22 },
-    { from: 211_400, rate: 0.24 },
-    { from: 403_550, rate: 0.32 },
-    { from: 512_450, rate: 0.35 },
-    { from: 768_700, rate: 0.37 },
-  ],
-  hoh: [
-    { from: 0, rate: 0.1 },
-    { from: 17_700, rate: 0.12 },
-    { from: 67_450, rate: 0.22 },
-    { from: 105_700, rate: 0.24 },
-    { from: 201_750, rate: 0.32 },
-    { from: 256_200, rate: 0.35 },
-    { from: 640_600, rate: 0.37 },
-  ],
-};
+export const TAX_YEARS = Object.keys(FEDERAL_YEARS)
+  .map(Number)
+  .sort((a, b) => a - b);
 
-// Payroll (FICA) – 2026
+/** The current calendar year if we have its figures, otherwise the closest year we do have. */
+export function defaultTaxYear(today = new Date()): number {
+  const y = today.getFullYear();
+  if (FEDERAL_YEARS[y]) return y;
+  return y > TAX_YEARS[TAX_YEARS.length - 1] ? TAX_YEARS[TAX_YEARS.length - 1] : TAX_YEARS[0];
+}
+
+export function getFederalYear(year: number | undefined): FederalYear {
+  return FEDERAL_YEARS[year ?? defaultTaxYear()] ?? FEDERAL_YEARS[defaultTaxYear()];
+}
+
+// Payroll (FICA) rates – unchanged across years.
 export const SOCIAL_SECURITY_RATE = 0.062;
-export const SOCIAL_SECURITY_WAGE_BASE = 184_500;
 export const MEDICARE_RATE = 0.0145;
 export const ADDITIONAL_MEDICARE_RATE = 0.009;
 export const ADDITIONAL_MEDICARE_THRESHOLD: Record<FilingStatus, number> = {
@@ -50,10 +72,6 @@ export const ADDITIONAL_MEDICARE_THRESHOLD: Record<FilingStatus, number> = {
   mfj: 250_000,
   hoh: 200_000,
 };
-
-// Contribution limits – 2026 (under-50 employee limits)
-export const LIMIT_401K = 24_500;
-export const LIMIT_HSA_FAMILY = 8_750;
 
 export function taxFromBrackets(income: number, brackets: Bracket[]): number {
   if (income <= 0) return 0;

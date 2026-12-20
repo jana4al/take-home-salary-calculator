@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { calculateTakeHome } from "./calculate";
+import { defaultTaxYear } from "./federal";
 import type { SalaryInput } from "./types";
 
 const base: SalaryInput = {
+  taxYear: 2026,
   grossAnnual: 100_000,
   filingStatus: "single",
   stateCode: "TX",
@@ -93,6 +95,45 @@ describe("calculateTakeHome", () => {
 
   it("no local tax by default", () => {
     expect(line(calculateTakeHome(base), "local")).toBe(0);
+  });
+
+  describe("2027", () => {
+    const y27: SalaryInput = { ...base, taxYear: 2027 };
+
+    it("single, $100k, Texas", () => {
+      const r = calculateTakeHome(y27);
+      // 100,000 - 16,600 = 83,400 taxable; IRS table: 5,987 + 22% of excess over 52,025
+      expect(r.federalTaxableIncome).toBe(83_400);
+      expect(line(r, "federal")).toBe(12_889.5);
+      expect(r.taxYear).toBe(2027);
+    });
+
+    it("$85k single with 6% 401(k) pays less than in 2026", () => {
+      const r26 = calculateTakeHome({ ...base, grossAnnual: 85_000, traditional401kPct: 6 });
+      const r27 = calculateTakeHome({ ...y27, grossAnnual: 85_000, traditional401kPct: 6 });
+      expect(line(r26, "federal")).toBe(8_748);
+      expect(line(r27, "federal")).toBe(8_467.5);
+    });
+
+    it("married joint and head of household use their 2027 tables", () => {
+      // MFJ: 200,000 - 33,200 = 166,800 -> 11,974 + 22% of (166,800 - 104,050)
+      expect(line(calculateTakeHome({ ...y27, grossAnnual: 200_000, filingStatus: "mfj" }), "federal")).toBe(25_779);
+      // HoH: 80,000 - 24,925 = 55,075 -> 1,825 + 12% of (55,075 - 18,250)
+      expect(line(calculateTakeHome({ ...y27, grossAnnual: 80_000, filingStatus: "hoh" }), "federal")).toBe(6_244);
+    });
+
+    it("uses the 2027 Social Security cap and 401(k) limit", () => {
+      const r = calculateTakeHome({ ...y27, grossAnnual: 400_000, traditional401kPct: 10 });
+      expect(line(r, "ss")).toBe(11_922.6);
+      expect(line(r, "k401")).toBe(25_500);
+    });
+  });
+
+  it("defaults to the current year, or the closest year with figures", () => {
+    expect(defaultTaxYear(new Date("2026-12-20"))).toBe(2026);
+    expect(defaultTaxYear(new Date("2027-03-01"))).toBe(2027);
+    expect(defaultTaxYear(new Date("2029-01-01"))).toBe(2027);
+    expect(defaultTaxYear(new Date("2024-01-01"))).toBe(2026);
   });
 
   it("zero salary yields zero", () => {

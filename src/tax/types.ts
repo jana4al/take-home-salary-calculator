@@ -7,6 +7,8 @@ export interface Bracket {
 }
 
 export interface SalaryInput {
+  /** Federal tax year, e.g. 2027. Defaults to the current year (or the closest year with figures). */
+  taxYear?: number;
   /** Annual gross salary in dollars. */
   grossAnnual: number;
   filingStatus: FilingStatus;
@@ -41,6 +43,8 @@ export interface TaxLine {
 }
 
 export interface SalaryResult {
+  /** The federal tax year actually used. */
+  taxYear: number;
   gross: number;
   preTax: TaxLine[];
   taxes: TaxLine[];

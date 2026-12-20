@@ -1,4 +1,5 @@
 import type { RowInput, Styles } from "jspdf-autotable";
+import { getFederalYear } from "./tax/federal";
 import type { SalaryResult, TaxLine } from "./tax/types";
 
 export interface PdfSummaryInput {
@@ -119,7 +120,7 @@ export async function buildPdf(summary: PdfSummaryInput) {
   const width = pageW - margin * 2;
   const notes = [
     ...result.notes,
-    `Estimates only, not tax advice. Uses ${taxYear} federal brackets, standard deduction, FICA and contribution limits (IRS Rev. Proc. 2025-32). Credits, itemized deductions, unlisted local taxes and W-4 adjustments are not included, so actual paychecks may differ.`,
+    `Estimates only, not tax advice. Uses ${taxYear} federal brackets, standard deduction, FICA and contribution limits (${getFederalYear(taxYear).source}). Credits, itemized deductions, unlisted local taxes and W-4 adjustments are not included, so actual paychecks may differ.`,
   ];
   for (const note of notes) {
     const lines = doc.splitTextToSize(`- ${note}`, width) as string[];

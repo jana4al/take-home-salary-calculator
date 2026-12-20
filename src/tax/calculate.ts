@@ -1,13 +1,9 @@
 import {
   ADDITIONAL_MEDICARE_RATE,
   ADDITIONAL_MEDICARE_THRESHOLD,
-  FEDERAL_BRACKETS,
-  FEDERAL_STANDARD_DEDUCTION,
-  LIMIT_401K,
-  LIMIT_HSA_FAMILY,
   MEDICARE_RATE,
   SOCIAL_SECURITY_RATE,
-  SOCIAL_SECURITY_WAGE_BASE,
+  getFederalYear,
   marginalRate,
   taxFromBrackets,
 } from "./federal";
@@ -23,20 +19,22 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
   const gross = Math.max(0, input.grossAnnual || 0);
   const status = input.filingStatus;
   const state = getState(input.stateCode);
+  const fed = getFederalYear(input.taxYear);
+  const { limit401k: LIMIT_401K, limitHsaFamily: LIMIT_HSA_FAMILY, socialSecurityWageBase: SOCIAL_SECURITY_WAGE_BASE } = fed;
 
   // ---- Pre-tax deductions ----
   const health = clamp(input.healthPremiumsAnnual, 0, gross);
   let hsa = clamp(input.hsaAnnual, 0, gross - health);
   if (hsa > LIMIT_HSA_FAMILY) {
     hsa = LIMIT_HSA_FAMILY;
-    notes.push(`HSA capped at the 2026 family limit of $${LIMIT_HSA_FAMILY.toLocaleString()}.`);
+    notes.push(`HSA capped at the ${fed.year} family limit of $${LIMIT_HSA_FAMILY.toLocaleString()}.`);
   }
   const roomAfter125 = gross - health - hsa;
 
   let k401 = (gross * clamp(input.traditional401kPct, 0, 100)) / 100;
   let roth = (gross * clamp(input.roth401kPct, 0, 100)) / 100;
   if (k401 + roth > LIMIT_401K) {
-    notes.push(`401(k) contributions capped at the 2026 employee limit of $${LIMIT_401K.toLocaleString()} (traditional first).`);
+    notes.push(`401(k) contributions capped at the ${fed.year} employee limit of $${LIMIT_401K.toLocaleString()} (traditional first).`);
     k401 = Math.min(k401, LIMIT_401K);
     roth = Math.min(roth, LIMIT_401K - k401);
   }
@@ -54,8 +52,8 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
 
   // ---- Federal income tax ----
   const federalAgi = Math.max(0, gross - health - hsa - k401);
-  const federalTaxableIncome = Math.max(0, federalAgi - FEDERAL_STANDARD_DEDUCTION[status]);
-  const federalTax = taxFromBrackets(federalTaxableIncome, FEDERAL_BRACKETS[status]);
+  const federalTaxableIncome = Math.max(0, federalAgi - fed.standardDeduction[status]);
+  const federalTax = taxFromBrackets(federalTaxableIncome, fed.brackets[status]);
 
   // ---- State income tax ----
   let stateWages = federalAgi + (state.taxesHsa ? hsa : 0);
@@ -133,6 +131,7 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
 
   const r = (ls: TaxLine[]) => ls.map((l) => ({ ...l, amount: round(l.amount) }));
   return {
+    taxYear: fed.year,
     gross,
     preTax: r(preTax),
     taxes: r(taxes),
@@ -144,7 +143,7 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
     stateTaxableIncome: round(stateTaxableIncome),
     localTaxableIncome: round(localTaxableIncome),
     effectiveTaxRate: gross > 0 ? totalTaxes / gross : 0,
-    marginalFederalRate: marginalRate(federalTaxableIncome, FEDERAL_BRACKETS[status]),
+    marginalFederalRate: marginalRate(federalTaxableIncome, fed.brackets[status]),
     notes,
   };
 }
