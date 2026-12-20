@@ -26,8 +26,8 @@
         dataLayer.push(arguments);
       }
       gtag("js", new Date());
-      // Don't count local development visits.
-      if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) gtag("config", "G-YB2F01N7YY");
+      // Count only the real site, not local development or file previews.
+      if (location.hostname === "jana4al.github.io") gtag("config", "G-YB2F01N7YY");
     </script>
 
     <!-- Link previews (iMessage, WhatsApp, LinkedIn, Slack, X) -->
