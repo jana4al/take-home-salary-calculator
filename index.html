@@ -18,6 +18,18 @@
     <meta name="theme-color" content="#2f6f4f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
+    <!-- Google Analytics 4. Only page views and feature-usage events are sent; never salary amounts. -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-YB2F01N7YY"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      // Don't count local development visits.
+      if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) gtag("config", "G-YB2F01N7YY");
+    </script>
+
     <!-- Link previews (iMessage, WhatsApp, LinkedIn, Slack, X) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Take-Home Pay Calculator" />

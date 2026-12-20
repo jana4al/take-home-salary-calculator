@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { track } from "./analytics";
 import { calculateTakeHome } from "./tax/calculate";
 import { TAX_YEAR } from "./tax/federal";
 import { STATES } from "./tax/states";
@@ -132,13 +133,23 @@ export default function App() {
   const selectedState = STATES.find((s) => s.code === form.stateCode);
   const stateCities = citiesForState(form.stateCode);
   const selectedCity = getCity(form.localCode);
-  const changeState = (code: string) =>
+  const changeState = (code: string) => {
+    track("select_state", { state: code });
     setForm((f) => ({
       ...f,
       stateCode: code,
       // Drop a city that belongs to a different state.
       localCode: getCity(f.localCode) && getCity(f.localCode)!.state !== code ? "NONE" : f.localCode,
     }));
+  };
+  const changeCity = (code: string) => {
+    track("select_city", { city: getCity(code)?.name ?? code, state: form.stateCode });
+    set("localCode", code);
+  };
+  const changeResidency = (r: Residency) => {
+    track("select_residency", { residency: r, city: selectedCity?.name ?? "" });
+    set("residency", r);
+  };
 
   const [exporting, setExporting] = useState(false);
   const exportPdf = async () => {
@@ -174,6 +185,14 @@ export default function App() {
     try {
       const { downloadPdf } = await import("./exportPdf");
       await downloadPdf({ result, taxYear: TAX_YEAR, payPeriods: form.payPeriods, frequencyLabel: frequency, inputs });
+      // Choices only, never amounts.
+      track("download_pdf", {
+        state: form.stateCode,
+        city: selectedCity?.name ?? (form.localCode === "CUSTOM" ? "custom" : "none"),
+        filing_status: form.filingStatus,
+        pay_mode: form.payMode,
+        pay_frequency: frequency,
+      });
     } finally {
       setExporting(false);
     }
@@ -197,7 +216,10 @@ export default function App() {
                 role="tab"
                 aria-selected={form.payMode === m}
                 className={form.payMode === m ? "active" : ""}
-                onClick={() => set("payMode", m)}
+                onClick={() => {
+                  track("select_pay_mode", { pay_mode: m });
+                  set("payMode", m);
+                }}
               >
                 {m === "salary" ? "Annual salary" : "Hourly"}
               </button>
@@ -273,7 +295,7 @@ export default function App() {
 
           <div className="row">
             <Field label="City / local income tax">
-              <select value={form.localCode} onChange={(e) => set("localCode", e.target.value)}>
+              <select value={form.localCode} onChange={(e) => changeCity(e.target.value)}>
                 <option value="NONE">None</option>
                 {stateCities.length > 0 && (
                   <optgroup label={`${selectedState?.name} cities with income tax`}>
@@ -310,7 +332,7 @@ export default function App() {
                   role="radio"
                   aria-checked={form.residency === r}
                   className={form.residency === r ? "active" : ""}
-                  onClick={() => set("residency", r)}
+                  onClick={() => changeResidency(r)}
                 >
                   {label}
                 </button>
