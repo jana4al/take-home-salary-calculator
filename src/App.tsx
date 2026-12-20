@@ -1,0 +1,393 @@
+import { useEffect, useState } from "react";
+import { calculateTakeHome } from "./tax/calculate";
+import { TAX_YEAR } from "./tax/federal";
+import { STATES } from "./tax/states";
+import type { FilingStatus, SalaryInput, TaxLine } from "./tax/types";
+
+type PayMode = "salary" | "hourly";
+type Period = "annual" | "monthly" | "paycheck";
+
+const FREQUENCIES = [
+  { value: 52, label: "Weekly" },
+  { value: 26, label: "Bi-weekly" },
+  { value: 24, label: "Semi-monthly" },
+  { value: 12, label: "Monthly" },
+] as const;
+
+interface FormState {
+  payMode: PayMode;
+  salary: string;
+  hourlyRate: string;
+  hoursPerWeek: string;
+  payPeriods: number;
+  filingStatus: FilingStatus;
+  stateCode: string;
+  customStateRate: string;
+  traditional401kPct: string;
+  roth401kPct: string;
+  hsaAnnual: string;
+  healthPerPaycheck: string;
+  otherPostTaxPerPaycheck: string;
+}
+
+const DEFAULTS: FormState = {
+  payMode: "salary",
+  salary: "85000",
+  hourlyRate: "40",
+  hoursPerWeek: "40",
+  payPeriods: 26,
+  filingStatus: "single",
+  stateCode: "TX",
+  customStateRate: "5",
+  traditional401kPct: "6",
+  roth401kPct: "0",
+  hsaAnnual: "0",
+  healthPerPaycheck: "0",
+  otherPostTaxPerPaycheck: "0",
+};
+
+const STORAGE_KEY = "take-home-calc:v1";
+const num = (s: string) => {
+  const n = parseFloat(s.replace(/[,$\s]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+const usd = (n: number, cents = false) =>
+  n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: cents ? 2 : 0,
+    maximumFractionDigits: cents ? 2 : 0,
+  });
+const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+
+function loadForm(): FormState {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return { ...DEFAULTS, ...JSON.parse(saved) };
+  } catch {
+    /* ignore */
+  }
+  return DEFAULTS;
+}
+
+export default function App() {
+  const [form, setForm] = useState<FormState>(loadForm);
+  const [period, setPeriod] = useState<Period>("paycheck");
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+  }, [form]);
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const grossAnnual =
+    form.payMode === "salary" ? num(form.salary) : num(form.hourlyRate) * num(form.hoursPerWeek) * 52;
+
+  const input: SalaryInput = {
+    grossAnnual,
+    filingStatus: form.filingStatus,
+    stateCode: form.stateCode,
+    customStateRate: num(form.customStateRate),
+    traditional401kPct: num(form.traditional401kPct),
+    roth401kPct: num(form.roth401kPct),
+    hsaAnnual: num(form.hsaAnnual),
+    healthPremiumsAnnual: num(form.healthPerPaycheck) * form.payPeriods,
+    otherPostTaxAnnual: num(form.otherPostTaxPerPaycheck) * form.payPeriods,
+  };
+  const result = calculateTakeHome(input);
+
+  const divisor = period === "annual" ? 1 : period === "monthly" ? 12 : form.payPeriods;
+  const per = (n: number) => usd(n / divisor, period !== "annual");
+  const freqLabel = FREQUENCIES.find((f) => f.value === form.payPeriods)?.label.toLowerCase() ?? "";
+
+  const segments = [
+    { key: "net", label: "Take-home", amount: result.netAnnual, color: "var(--c-net)" },
+    { key: "fed", label: "Federal tax", amount: amt(result.taxes, "federal"), color: "var(--c-fed)" },
+    {
+      key: "fica",
+      label: "FICA",
+      amount: amt(result.taxes, "ss") + amt(result.taxes, "medicare"),
+      color: "var(--c-fica)",
+    },
+    {
+      key: "state",
+      label: "State",
+      amount: amt(result.taxes, "state") + amt(result.taxes, "statePayroll"),
+      color: "var(--c-state)",
+    },
+    { key: "ded", label: "Deductions", amount: result.totalDeductions, color: "var(--c-ded)" },
+  ].filter((s) => s.amount > 0);
+
+  const selectedState = STATES.find((s) => s.code === form.stateCode);
+
+  return (
+    <div className="page">
+      <header className="header">
+        <h1>Take-Home Salary Calculator</h1>
+        <p>Estimate your US paycheck after federal, state and payroll taxes · {TAX_YEAR} tax year</p>
+      </header>
+
+      <main className="layout">
+        <section className="card inputs" aria-label="Your pay">
+          <h2>Your pay</h2>
+
+          <div className="segmented" role="tablist" aria-label="Pay type">
+            {(["salary", "hourly"] as PayMode[]).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={form.payMode === m}
+                className={form.payMode === m ? "active" : ""}
+                onClick={() => set("payMode", m)}
+              >
+                {m === "salary" ? "Annual salary" : "Hourly"}
+              </button>
+            ))}
+          </div>
+
+          {form.payMode === "salary" ? (
+            <Field label="Annual salary" prefix="$">
+              <input inputMode="decimal" value={form.salary} onChange={(e) => set("salary", e.target.value)} />
+            </Field>
+          ) : (
+            <div className="row">
+              <Field label="Hourly rate" prefix="$">
+                <input
+                  inputMode="decimal"
+                  value={form.hourlyRate}
+                  onChange={(e) => set("hourlyRate", e.target.value)}
+                />
+              </Field>
+              <Field label="Hours / week">
+                <input
+                  inputMode="decimal"
+                  value={form.hoursPerWeek}
+                  onChange={(e) => set("hoursPerWeek", e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+
+          <div className="row">
+            <Field label="Pay frequency">
+              <select value={form.payPeriods} onChange={(e) => set("payPeriods", Number(e.target.value))}>
+                {FREQUENCIES.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Filing status">
+              <select
+                value={form.filingStatus}
+                onChange={(e) => set("filingStatus", e.target.value as FilingStatus)}
+              >
+                <option value="single">Single</option>
+                <option value="mfj">Married filing jointly</option>
+                <option value="hoh">Head of household</option>
+              </select>
+            </Field>
+          </div>
+
+          <div className="row">
+            <Field label="State">
+              <select value={form.stateCode} onChange={(e) => set("stateCode", e.target.value)}>
+                {STATES.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name}
+                    {s.kind === "none" ? " (no income tax)" : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {selectedState?.kind === "custom" && (
+              <Field label="State tax rate" suffix="%">
+                <input
+                  inputMode="decimal"
+                  value={form.customStateRate}
+                  onChange={(e) => set("customStateRate", e.target.value)}
+                />
+              </Field>
+            )}
+          </div>
+
+          <h3>Deductions</h3>
+          <div className="row">
+            <Field label="Traditional 401(k)" suffix="%">
+              <input
+                inputMode="decimal"
+                value={form.traditional401kPct}
+                onChange={(e) => set("traditional401kPct", e.target.value)}
+              />
+            </Field>
+            <Field label="Roth 401(k)" suffix="%">
+              <input
+                inputMode="decimal"
+                value={form.roth401kPct}
+                onChange={(e) => set("roth401kPct", e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="row">
+            <Field label="HSA (per year)" prefix="$">
+              <input inputMode="decimal" value={form.hsaAnnual} onChange={(e) => set("hsaAnnual", e.target.value)} />
+            </Field>
+            <Field label="Health premiums (per paycheck)" prefix="$">
+              <input
+                inputMode="decimal"
+                value={form.healthPerPaycheck}
+                onChange={(e) => set("healthPerPaycheck", e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field label="Other post-tax deductions (per paycheck)" prefix="$">
+            <input
+              inputMode="decimal"
+              value={form.otherPostTaxPerPaycheck}
+              onChange={(e) => set("otherPostTaxPerPaycheck", e.target.value)}
+            />
+          </Field>
+
+          <button className="link" onClick={() => setForm(DEFAULTS)}>
+            Reset to defaults
+          </button>
+        </section>
+
+        <section className="card results" aria-label="Results" aria-live="polite">
+          <div className="segmented" role="tablist" aria-label="Show amounts">
+            {(
+              [
+                ["paycheck", "Per paycheck"],
+                ["monthly", "Monthly"],
+                ["annual", "Annual"],
+              ] as [Period, string][]
+            ).map(([p, label]) => (
+              <button
+                key={p}
+                role="tab"
+                aria-selected={period === p}
+                className={period === p ? "active" : ""}
+                onClick={() => setPeriod(p)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="hero">
+            <span className="hero-label">
+              Take-home pay {period === "paycheck" ? `(${freqLabel})` : period === "monthly" ? "per month" : "per year"}
+            </span>
+            <span className="hero-value">{per(result.netAnnual)}</span>
+            <span className="hero-sub">
+              {usd(result.netAnnual)} / year · {pct(result.gross ? result.netAnnual / result.gross : 0)} of gross
+            </span>
+          </div>
+
+          {result.gross > 0 && (
+            <>
+              <div className="bar" role="img" aria-label="Where your gross pay goes">
+                {segments.map((s) => (
+                  <div
+                    key={s.key}
+                    style={{ width: `${(s.amount / result.gross) * 100}%`, background: s.color }}
+                    title={`${s.label}: ${usd(s.amount)}`}
+                  />
+                ))}
+              </div>
+              <ul className="legend">
+                {segments.map((s) => (
+                  <li key={s.key}>
+                    <span className="swatch" style={{ background: s.color }} />
+                    {s.label} <strong>{pct(s.amount / result.gross)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <div className="stats">
+            <Stat label="Effective tax rate" value={pct(result.effectiveTaxRate)} />
+            <Stat label="Federal marginal rate" value={pct(result.marginalFederalRate)} />
+            <Stat label="Federal taxable income" value={usd(result.federalTaxableIncome)} />
+          </div>
+
+          <table className="breakdown">
+            <tbody>
+              <tr className="total">
+                <th>Gross pay</th>
+                <td>{per(result.gross)}</td>
+              </tr>
+              <Group title="Pre-tax deductions" lines={result.preTax} per={per} />
+              <Group title="Taxes" lines={result.taxes} per={per} />
+              <Group title="Post-tax deductions" lines={result.postTax} per={per} />
+              <tr className="total net">
+                <th>Take-home pay</th>
+                <td>{per(result.netAnnual)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          {result.notes.length > 0 && (
+            <ul className="notes">
+              {result.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+
+      <footer className="footer">
+        Estimates only, not tax advice. Uses {TAX_YEAR} federal brackets, standard deduction, FICA and
+        contribution limits (IRS Rev. Proc. 2025-32). Credits, itemized deductions, local taxes and
+        withholding (W-4) adjustments are not included, so actual paychecks may differ.
+      </footer>
+    </div>
+  );
+}
+
+function amt(lines: TaxLine[], key: string) {
+  return lines.find((l) => l.key === key)?.amount ?? 0;
+}
+
+function Field(props: { label: string; prefix?: string; suffix?: string; children: React.ReactNode }) {
+  return (
+    <label className="field">
+      <span className="field-label">{props.label}</span>
+      <span className={`control ${props.prefix ? "has-prefix" : ""} ${props.suffix ? "has-suffix" : ""}`}>
+        {props.prefix && <span className="affix prefix">{props.prefix}</span>}
+        {props.children}
+        {props.suffix && <span className="affix suffix">{props.suffix}</span>}
+      </span>
+    </label>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="stat">
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+    </div>
+  );
+}
+
+function Group({ title, lines, per }: { title: string; lines: TaxLine[]; per: (n: number) => string }) {
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <tr className="group">
+        <th colSpan={2}>{title}</th>
+      </tr>
+      {lines.map((l) => (
+        <tr key={l.key}>
+          <th>{l.label}</th>
+          <td>−{per(l.amount)}</td>
+        </tr>
+      ))}
+    </>
+  );
+}
