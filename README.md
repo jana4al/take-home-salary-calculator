@@ -1,5 +1,7 @@
 # Take-Home Salary Calculator
 
+**Live app:** https://jana4al.github.io/take-home-salary-calculator/
+
 Estimate your US take-home pay after federal income tax, Social Security, Medicare, state income tax and payroll deductions, using **2026** tax-year figures.
 
 ## Features
