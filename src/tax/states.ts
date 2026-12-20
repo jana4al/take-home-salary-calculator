@@ -117,7 +117,7 @@ const STATE_LIST: StateInfo[] = [
   flat("IA", "Iowa", 3.8),
   flat("KY", "Kentucky", 3.5, { note: "Excludes local occupational taxes." }),
   flat("MA", "Massachusetts", 5.0, { note: "Excludes the 4% surtax on income over ~$1M." }),
-  flat("MI", "Michigan", 4.25, { note: "Excludes city income tax (e.g. Detroit)." }),
+  flat("MI", "Michigan", 4.25, { note: "Add city income tax (e.g. Detroit, Pontiac) under City / local income tax." }),
   flat("MS", "Mississippi", 4.0),
   none("NV", "Nevada"),
   none("NH", "New Hampshire"),

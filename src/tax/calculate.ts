@@ -11,6 +11,7 @@ import {
   marginalRate,
   taxFromBrackets,
 } from "./federal";
+import { getCity } from "./local";
 import { getState } from "./states";
 import type { SalaryInput, SalaryResult, TaxLine } from "./types";
 
@@ -78,6 +79,31 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
     ? Math.min(ficaWages, state.payroll.wageCap ?? Infinity) * state.payroll.rate
     : 0;
 
+  // ---- City / local income tax ----
+  // Michigan city tax is on wages after Section 125 items; 401(k) deferrals are NOT deductible.
+  const city = input.localCode ? getCity(input.localCode) : undefined;
+  const residency = input.residency ?? "resident";
+  let localTax = 0;
+  let localTaxableIncome = 0;
+  let localLabel = "";
+  if (city) {
+    const exemptions = status === "mfj" ? 2 : 1;
+    const ratePct = residency === "resident" ? city.residentRate : city.nonresidentRate;
+    localTaxableIncome = Math.max(0, ficaWages - city.exemption * exemptions);
+    localTax = (localTaxableIncome * ratePct) / 100;
+    localLabel = `${city.name} city tax (${residency} ${ratePct}%)`;
+    notes.push(
+      `${city.name}: ${city.residentRate}% if you live in the city, ${city.nonresidentRate}% if you only work there. ` +
+        `Uses a $${city.exemption} exemption per person; 401(k) contributions are not deductible for city tax. ` +
+        `If you live in one taxing city and work in another, you may owe both (with a credit). Confirm with your city.`,
+    );
+  } else if (input.localCode === "CUSTOM") {
+    const ratePct = clamp(input.customLocalRate ?? 0, 0, 100);
+    localTaxableIncome = ficaWages;
+    localTax = (ficaWages * ratePct) / 100;
+    localLabel = `Local income tax (${ratePct}%)`;
+  }
+
   // ---- Assemble ----
   const preTax: TaxLine[] = [
     { key: "k401", label: "Traditional 401(k)", amount: k401 },
@@ -91,6 +117,7 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
     { key: "medicare", label: "Medicare", amount: medicare },
     { key: "state", label: `${state.code === "OTHER" ? "State" : state.name} income tax`, amount: stateTax },
     ...(state.payroll ? [{ key: "statePayroll", label: state.payroll.label, amount: statePayroll }] : []),
+    { key: "local", label: localLabel, amount: localTax },
   ].filter((l) => l.amount > 0 || l.key === "federal");
 
   const otherPostTax = clamp(input.otherPostTaxAnnual, 0, gross);
@@ -115,6 +142,7 @@ export function calculateTakeHome(input: SalaryInput): SalaryResult {
     netAnnual: round(netAnnual),
     federalTaxableIncome: round(federalTaxableIncome),
     stateTaxableIncome: round(stateTaxableIncome),
+    localTaxableIncome: round(localTaxableIncome),
     effectiveTaxRate: gross > 0 ? totalTaxes / gross : 0,
     marginalFederalRate: marginalRate(federalTaxableIncome, FEDERAL_BRACKETS[status]),
     notes,

@@ -13,7 +13,9 @@ Estimate your US take-home pay after federal income tax, Social Security, Medica
 - FICA: Social Security (6.2% up to the $184,500 wage base), Medicare (1.45% + 0.9% Additional Medicare)
 - Pre-tax deductions: traditional 401(k) (capped at $24,500), HSA, health premiums (Section 125, also exempt from FICA)
 - Post-tax deductions: Roth 401(k), other
+- City income tax: all 23 Michigan cities with an income tax (e.g. Detroit, Pontiac, Grand Rapids), with resident vs. work-only rates, plus a custom local rate
 - State income tax: no-tax states, flat-tax states, progressive brackets for California (incl. SDI) and New York, or a custom rate for any other state
+- Download a one-page PDF summary
 - Inputs saved in your browser (localStorage); light and dark mode
 
 ## Run locally
@@ -35,4 +37,4 @@ npm run build   # type-check + production build to dist/
 
 ## Limitations
 
-Estimates only, not tax advice. Tax credits (e.g. Child Tax Credit), itemized deductions, local/city taxes, state exemptions and credits, and W-4 withholding adjustments are not modeled. California and New York use their latest published (2025) state brackets.
+Estimates only, not tax advice. Tax credits (e.g. Child Tax Credit), itemized deductions, local taxes outside Michigan cities (use the custom rate), state exemptions and credits, and W-4 withholding adjustments are not modeled. California and New York use their latest published (2025) state brackets.

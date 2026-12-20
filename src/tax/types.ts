@@ -23,6 +23,15 @@ export interface SalaryInput {
   healthPremiumsAnnual: number;
   /** Other post-tax deductions per year (e.g. ESPP, union dues). */
   otherPostTaxAnnual: number;
+  /**
+   * City/local income tax: a city code from local.ts (e.g. "MI-PONTIAC"),
+   * "CUSTOM" to use customLocalRate, or omitted/"NONE" for no local tax.
+   */
+  localCode?: string;
+  /** Whether you live in the city or only work there. Defaults to resident. */
+  residency?: "resident" | "nonresident";
+  /** Percent, used when localCode is "CUSTOM". */
+  customLocalRate?: number;
 }
 
 export interface TaxLine {
@@ -41,6 +50,7 @@ export interface SalaryResult {
   netAnnual: number;
   federalTaxableIncome: number;
   stateTaxableIncome: number;
+  localTaxableIncome: number;
   effectiveTaxRate: number;
   marginalFederalRate: number;
   /** Notes about caps or simplifications applied for this input. */

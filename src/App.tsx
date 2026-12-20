@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { calculateTakeHome } from "./tax/calculate";
 import { TAX_YEAR } from "./tax/federal";
 import { STATES } from "./tax/states";
+import { citiesForState, getCity, type Residency } from "./tax/local";
 import type { FilingStatus, SalaryInput, TaxLine } from "./tax/types";
 
 type PayMode = "salary" | "hourly";
@@ -23,6 +24,9 @@ interface FormState {
   filingStatus: FilingStatus;
   stateCode: string;
   customStateRate: string;
+  localCode: string;
+  residency: Residency;
+  customLocalRate: string;
   traditional401kPct: string;
   roth401kPct: string;
   hsaAnnual: string;
@@ -39,6 +43,9 @@ const DEFAULTS: FormState = {
   filingStatus: "single",
   stateCode: "TX",
   customStateRate: "5",
+  localCode: "NONE",
+  residency: "resident",
+  customLocalRate: "1",
   traditional401kPct: "6",
   roth401kPct: "0",
   hsaAnnual: "0",
@@ -89,6 +96,9 @@ export default function App() {
     filingStatus: form.filingStatus,
     stateCode: form.stateCode,
     customStateRate: num(form.customStateRate),
+    localCode: form.localCode,
+    residency: form.residency,
+    customLocalRate: num(form.customLocalRate),
     traditional401kPct: num(form.traditional401kPct),
     roth401kPct: num(form.roth401kPct),
     hsaAnnual: num(form.hsaAnnual),
@@ -112,14 +122,23 @@ export default function App() {
     },
     {
       key: "state",
-      label: "State",
-      amount: amt(result.taxes, "state") + amt(result.taxes, "statePayroll"),
+      label: "State & local",
+      amount: amt(result.taxes, "state") + amt(result.taxes, "statePayroll") + amt(result.taxes, "local"),
       color: "var(--c-state)",
     },
     { key: "ded", label: "Deductions", amount: result.totalDeductions, color: "var(--c-ded)" },
   ].filter((s) => s.amount > 0);
 
   const selectedState = STATES.find((s) => s.code === form.stateCode);
+  const stateCities = citiesForState(form.stateCode);
+  const selectedCity = getCity(form.localCode);
+  const changeState = (code: string) =>
+    setForm((f) => ({
+      ...f,
+      stateCode: code,
+      // Drop a city that belongs to a different state.
+      localCode: getCity(f.localCode) && getCity(f.localCode)!.state !== code ? "NONE" : f.localCode,
+    }));
 
   const [exporting, setExporting] = useState(false);
   const exportPdf = async () => {
@@ -137,6 +156,14 @@ export default function App() {
         selectedState?.kind === "custom"
           ? `Other state at ${num(form.customStateRate)}%`
           : `${selectedState?.name ?? ""}${selectedState?.kind === "none" ? " (no income tax)" : ""}`,
+      ],
+      [
+        "City / local tax",
+        selectedCity
+          ? `${selectedCity.name}, ${form.residency === "resident" ? "live in the city" : "work there, live elsewhere"}`
+          : form.localCode === "CUSTOM"
+            ? `${num(form.customLocalRate)}%`
+            : "None",
       ],
       ["401(k) contributions", `${num(form.traditional401kPct)}% traditional, ${num(form.roth401kPct)}% Roth`],
       ["HSA", `${money(form.hsaAnnual)} per year`],
@@ -224,7 +251,7 @@ export default function App() {
 
           <div className="row">
             <Field label="State">
-              <select value={form.stateCode} onChange={(e) => set("stateCode", e.target.value)}>
+              <select value={form.stateCode} onChange={(e) => changeState(e.target.value)}>
                 {STATES.map((s) => (
                   <option key={s.code} value={s.code}>
                     {s.name}
@@ -243,6 +270,53 @@ export default function App() {
               </Field>
             )}
           </div>
+
+          <div className="row">
+            <Field label="City / local income tax">
+              <select value={form.localCode} onChange={(e) => set("localCode", e.target.value)}>
+                <option value="NONE">None</option>
+                {stateCities.length > 0 && (
+                  <optgroup label={`${selectedState?.name} cities with income tax`}>
+                    {stateCities.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name} ({c.residentRate}% / {c.nonresidentRate}%)
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <option value="CUSTOM">Other city (enter a rate)</option>
+              </select>
+            </Field>
+            {form.localCode === "CUSTOM" && (
+              <Field label="Local tax rate" suffix="%">
+                <input
+                  inputMode="decimal"
+                  value={form.customLocalRate}
+                  onChange={(e) => set("customLocalRate", e.target.value)}
+                />
+              </Field>
+            )}
+          </div>
+          {selectedCity && (
+            <div className="segmented" role="radiogroup" aria-label={`Your connection to ${selectedCity.name}`}>
+              {(
+                [
+                  ["resident", `I live in ${selectedCity.name} (${selectedCity.residentRate}%)`],
+                  ["nonresident", `I only work there (${selectedCity.nonresidentRate}%)`],
+                ] as [Residency, string][]
+              ).map(([r, label]) => (
+                <button
+                  key={r}
+                  role="radio"
+                  aria-checked={form.residency === r}
+                  className={form.residency === r ? "active" : ""}
+                  onClick={() => set("residency", r)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <h3>Deductions</h3>
           <div className="row">
@@ -381,7 +455,7 @@ export default function App() {
 
       <footer className="footer">
         Estimates only, not tax advice. Uses {TAX_YEAR} federal brackets, standard deduction, FICA and
-        contribution limits (IRS Rev. Proc. 2025-32). Credits, itemized deductions, local taxes and
+        contribution limits (IRS Rev. Proc. 2025-32). Credits, itemized deductions, unlisted local taxes and
         withholding (W-4) adjustments are not included, so actual paychecks may differ.
       </footer>
     </div>

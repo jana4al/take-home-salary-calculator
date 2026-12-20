@@ -68,6 +68,33 @@ describe("calculateTakeHome", () => {
     expect(line(r, "state")).toBe(5_000);
   });
 
+  it("Michigan city tax: Pontiac nonresident (work there, live elsewhere)", () => {
+    const r = calculateTakeHome({
+      ...base,
+      stateCode: "MI",
+      localCode: "MI-PONTIAC",
+      residency: "nonresident",
+      traditional401kPct: 6,
+    });
+    // 401(k) is not deductible for city tax: (100,000 - 600) * 0.5%
+    expect(r.localTaxableIncome).toBe(99_400);
+    expect(line(r, "local")).toBe(497);
+  });
+
+  it("Michigan city tax: Detroit resident, married", () => {
+    const r = calculateTakeHome({ ...base, filingStatus: "mfj", stateCode: "MI", localCode: "MI-DETROIT" });
+    expect(line(r, "local")).toBeCloseTo((100_000 - 1_200) * 0.024, 2);
+  });
+
+  it("custom local tax rate", () => {
+    const r = calculateTakeHome({ ...base, localCode: "CUSTOM", customLocalRate: 2 });
+    expect(line(r, "local")).toBe(2_000);
+  });
+
+  it("no local tax by default", () => {
+    expect(line(calculateTakeHome(base), "local")).toBe(0);
+  });
+
   it("zero salary yields zero", () => {
     const r = calculateTakeHome({ ...base, grossAnnual: 0 });
     expect(r.netAnnual).toBe(0);
