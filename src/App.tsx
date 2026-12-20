@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { track } from "./analytics";
+import { FeedbackButton } from "./Feedback";
 import { calculateTakeHome } from "./tax/calculate";
 import { TAX_YEAR } from "./tax/federal";
 import { STATES } from "./tax/states";
@@ -201,8 +202,22 @@ export default function App() {
   return (
     <div className="page">
       <header className="header">
-        <h1>Take-Home Salary Calculator</h1>
-        <p>Estimate your US paycheck after federal, state and payroll taxes · {TAX_YEAR} tax year</p>
+        <div>
+          <h1>Take-Home Salary Calculator</h1>
+          <p>Estimate your US paycheck after federal, state and payroll taxes · {TAX_YEAR} tax year</p>
+        </div>
+        <FeedbackButton
+          context={{
+            state: selectedState?.name ?? form.stateCode,
+            city: selectedCity
+              ? `${selectedCity.name} (${form.residency})`
+              : form.localCode === "CUSTOM"
+                ? "custom rate"
+                : "none",
+            filing_status: form.filingStatus,
+            pay_type: form.payMode,
+          }}
+        />
       </header>
 
       <main className="layout">

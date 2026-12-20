@@ -166,3 +166,49 @@ h3 { margin: 20px 0 10px; font-size: 0.95rem; color: var(--muted); font-weight: 
 .faq details { border-bottom: 1px solid var(--border); padding: 12px 0; }
 .faq summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; }
 .faq p { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
+
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.header p { margin-bottom: 0; }
+
+.btn.primary { background: var(--accent); color: var(--card); border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.btn.ghost { border-color: var(--border); color: var(--text); }
+
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  padding: 0;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.dialog-body { padding: 22px; display: flex; flex-direction: column; }
+.dialog-body h2 { margin: 0 0 6px; }
+.dialog-sub { margin: 0 0 16px; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+.dialog textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.dialog textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.dialog-note { font-size: 0.78rem; color: var(--muted); margin: 0 0 14px; }
+.dialog-error { font-size: 0.85rem; color: #c2410c; margin: 0 0 12px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sent { align-items: center; text-align: center; gap: 4px; }
+.sent p { color: var(--muted); margin: 0 0 16px; }
+.sent-check {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 1.4rem; font-weight: 700; margin-bottom: 8px;
+}
