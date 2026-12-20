@@ -142,3 +142,21 @@ h3 { margin: 20px 0 10px; font-size: 0.95rem; color: var(--muted); font-weight: 
 .notes li { margin-bottom: 4px; }
 
 .footer { margin-top: 24px; font-size: 0.78rem; color: var(--muted); max-width: 760px; line-height: 1.5; }
+
+.results-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: var(--accent-soft); }
+.btn:disabled { opacity: 0.5; cursor: default; }

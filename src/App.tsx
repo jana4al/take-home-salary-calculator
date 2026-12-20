@@ -121,6 +121,37 @@ export default function App() {
 
   const selectedState = STATES.find((s) => s.code === form.stateCode);
 
+  const [exporting, setExporting] = useState(false);
+  const exportPdf = async () => {
+    const filing = { single: "Single", mfj: "Married filing jointly", hoh: "Head of household" }[form.filingStatus];
+    const frequency = FREQUENCIES.find((f) => f.value === form.payPeriods)?.label ?? "";
+    const money = (s: string) => usd(num(s), true);
+    const inputs: [string, string][] = [
+      form.payMode === "salary"
+        ? ["Annual salary", usd(grossAnnual)]
+        : ["Hourly pay", `${money(form.hourlyRate)}/hr x ${num(form.hoursPerWeek)} hrs/week (${usd(grossAnnual)}/yr)`],
+      ["Pay frequency", `${frequency} (${form.payPeriods} paychecks/yr)`],
+      ["Filing status", filing],
+      [
+        "State",
+        selectedState?.kind === "custom"
+          ? `Other state at ${num(form.customStateRate)}%`
+          : `${selectedState?.name ?? ""}${selectedState?.kind === "none" ? " (no income tax)" : ""}`,
+      ],
+      ["401(k) contributions", `${num(form.traditional401kPct)}% traditional, ${num(form.roth401kPct)}% Roth`],
+      ["HSA", `${money(form.hsaAnnual)} per year`],
+      ["Health premiums", `${money(form.healthPerPaycheck)} per paycheck`],
+      ["Other post-tax deductions", `${money(form.otherPostTaxPerPaycheck)} per paycheck`],
+    ];
+    setExporting(true);
+    try {
+      const { downloadPdf } = await import("./exportPdf");
+      await downloadPdf({ result, taxYear: TAX_YEAR, payPeriods: form.payPeriods, frequencyLabel: frequency, inputs });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="page">
       <header className="header">
@@ -256,6 +287,7 @@ export default function App() {
         </section>
 
         <section className="card results" aria-label="Results" aria-live="polite">
+          <div className="results-top">
           <div className="segmented" role="tablist" aria-label="Show amounts">
             {(
               [
@@ -274,6 +306,13 @@ export default function App() {
                 {label}
               </button>
             ))}
+          </div>
+          <button className="btn" onClick={exportPdf} disabled={exporting || result.gross <= 0}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" />
+            </svg>
+            {exporting ? "Preparing…" : "Download PDF"}
+          </button>
           </div>
 
           <div className="hero">
